@@ -37,7 +37,7 @@ jobs:
       - name: Build image
         run: docker build -t erp-backend:scan .
       - name: Scan image for HIGH/CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: erp-backend:scan
           format: table
