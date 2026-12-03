@@ -1,0 +1,94 @@
+# Configuration
+
+Configuration is read from `.env` (and `.env.local`) by `src/config/configuration.ts` and validated by `src/config/env.validation.ts`, which runs from both `main.ts` and `worker.ts` before Nest boots. Production (`NODE_ENV=production`) enables fail-fast checks.
+
+Copy `.env.example` to `.env` and replace every `replace-with-...` value.
+
+## Application
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NODE_ENV` | `development` | `development` \| `test` \| `production`. Matched case-insensitively; production enables strict validation and JSON logging. |
+| `APP_NAME` | `Xero ERP` | Application name, used in the Swagger title. |
+| `API_PREFIX` | `api/v1` | Global REST prefix mounted by NestJS. |
+| `PORT` | `3001` | HTTP API port. |
+| `FRONTEND_URL` | `http://localhost:5174` | Comma-separated browser origins allowed by CORS. Required in production; wildcard is rejected. |
+| `ENABLE_SWAGGER` | `true` (dev) / `false` (prod) | Serves Swagger UI at `/api/docs`. |
+| `METRICS_ENABLED` | `true` | Serves Prometheus metrics at `GET /api/v1/metrics`. Restrict access at the network/reverse-proxy layer. |
+| `LOG_FORMAT` | `text` (dev) / `json` (prod) | `json` emits one JSON object per line; `text` keeps the human-readable Nest format. |
+
+## Security
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `JWT_ACCESS_SECRET` | — | HMAC secret for access tokens. Required everywhere. Production requires ≥32 chars, not a placeholder, and different from the refresh secret. |
+| `JWT_REFRESH_SECRET` | — | HMAC secret for refresh tokens. Required everywhere; must differ from the access secret. |
+| `JWT_ACCESS_TTL` | `900s` | Access-token lifetime (`<number><s\|m\|h\|d>`). |
+| `JWT_REFRESH_TTL` | `7d` | Refresh-token/session lifetime. |
+| `BCRYPT_ROUNDS` | `12` | bcrypt cost factor (integer 4–31). |
+
+Secret generation:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Generate a **different** value for each secret. In development the app falls back to built-in `dev-*-change-me` values; production validation rejects those fallbacks.
+
+## Database
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` | — | Prisma PostgreSQL connection string. Required everywhere. Inside Compose the host is `postgres`, not `localhost`. |
+| `DB_USER` | `erp` | PostgreSQL role, used by `docker-compose.yml` to create the container and to build a container-safe `DATABASE_URL` for `migrate`/`app`/`worker`. |
+| `DB_PASSWORD` | `erp_password` | PostgreSQL password (Compose only). |
+| `DB_NAME` | `erp` | PostgreSQL database name (Compose only). |
+| `DB_PORT` | `5433` | Host port mapped to PostgreSQL `5432` (Compose only). |
+
+Production validation rejects a `DATABASE_URL` containing the development password `erp:erp`.
+
+## Redis / BullMQ
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `REDIS_HOST` | `localhost` | Redis hostname. Required in production. |
+| `REDIS_PORT` | `6379` | Redis port (integer 1–65535). |
+| `REDIS_PASSWORD` | (empty) | Redis password. Leave empty only for a local Redis without authentication. |
+| `REDIS_DB` | `0` | Redis logical database (integer 0–15). |
+| `REDIS_TLS` | `false` | Set `true` to enable TLS on the Redis connection. |
+
+BullMQ requires **Redis 6.2 or newer**; Compose uses `redis:7-alpine`.
+
+## Rate limiting
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `THROTTLE_TTL` | `60` | Rate-limit window in seconds. |
+| `THROTTLE_LIMIT` | `120` | Maximum requests per window (default throttle). |
+| `THROTTLE_STORAGE` | `memory` | `memory` (per-process, single instance) or `redis` (shared across instances). `redis` **fails closed with HTTP 503** when Redis is unavailable. |
+| `TRUST_PROXY` | `false` | Express `trust proxy`: `false` \| `true` (one hop) \| hop count \| comma-separated IPs/CIDRs. Set only behind a trusted reverse proxy. |
+
+Auth endpoints apply stricter per-route limits regardless of `THROTTLE_LIMIT` (see [API.md](API.md)).
+
+## Background worker
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `WORKER_CONCURRENCY` | `10` | BullMQ jobs processed in parallel per worker process (integer ≥1). |
+
+## Seed administrator
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SEED_TENANT_NAME` | `Demo Company` | Tenant display name created by `npm run prisma:seed`. |
+| `SEED_TENANT_SLUG` | `demo` | Tenant slug (unique). |
+| `SEED_ADMIN_EMAIL` | `admin@demo.local` | Seed administrator email. |
+| `SEED_ADMIN_PASSWORD` | `Admin123!` | Seed administrator password. Set this explicitly before seeding anything you intend to keep; the seed **resets the password hash on every run**. |
+
+## Frontend (reference)
+
+The SPA reads `VITE_API_BASE_URL` (its own `.env`), the API origin plus `/api/v1` with no trailing slash. It must be reachable from the browser, and the backend `FRONTEND_URL` must allow the browser origin. Compose passes `VITE_API_BASE_URL` as a build arg for the optional `web` service (default `http://localhost:3001/api/v1`).
+
+## Production validation summary
+
+With `NODE_ENV=production`, `validateEnvironment()` requires `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `REDIS_HOST` and `FRONTEND_URL`, and rejects: access/refresh secrets shorter than 32 chars, placeholder or built-in dev secrets, identical access and refresh secrets, a wildcard in `FRONTEND_URL`, the development database password, out-of-range integers (`PORT`, `BCRYPT_ROUNDS`, `REDIS_PORT`, `REDIS_DB`, `THROTTLE_TTL`, `THROTTLE_LIMIT`, `WORKER_CONCURRENCY`) and unsupported `THROTTLE_STORAGE`/`TRUST_PROXY` values.
