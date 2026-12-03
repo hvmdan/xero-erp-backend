@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { OrderStatus, InvoiceStatus } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
+import { EventBusService } from '@/common/events/event-bus.service';
+import { CACHE_KEYS, CacheService } from '@/redis/cache.service';
 
 const OPEN_ORDER_STATUSES: OrderStatus[] = [
   OrderStatus.DRAFT,
@@ -14,10 +16,37 @@ const OPEN_INVOICE_STATUSES: InvoiceStatus[] = [
 ];
 
 @Injectable()
-export class DashboardService {
-  constructor(private readonly prisma: PrismaService) {}
+export class DashboardService implements OnModuleInit, OnModuleDestroy {
+  private readonly disposers: (() => void)[] = [];
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+    private readonly events: EventBusService,
+  ) {}
+
+  onModuleInit(): void {
+    // Any audited mutation invalidates the tenant's cached dashboard snapshot so
+    // KPIs and recent activity stay fresh without polling the database on read.
+    this.disposers.push(
+      this.events.onAny((event) => {
+        void this.cache.invalidate(CACHE_KEYS.dashboardSummary(event.tenantId));
+      }),
+    );
+  }
+
+  onModuleDestroy(): void {
+    for (const dispose of this.disposers) dispose();
+    this.disposers.length = 0;
+  }
 
   async summary(tenantId: string) {
+    return this.cache.remember(CACHE_KEYS.dashboardSummary(tenantId), () =>
+      this.computeSummary(tenantId),
+    );
+  }
+
+  private async computeSummary(tenantId: string) {
     const [
       customers,
       suppliers,

@@ -39,7 +39,9 @@ REST prefix: `/api/v1` (configurable via `API_PREFIX`). Swagger UI: `/api/docs`.
 
 ## Authentication
 
-Send `Authorization: Bearer <accessToken>` on protected routes. Public routes: `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email`, `/health*` and `/metrics`. See [AUTHENTICATION.md](AUTHENTICATION.md).
+Send `Authorization: Bearer <accessToken>` on protected routes. Public routes: `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/auth/verify-email`, `/auth/2fa/verify`, `/health*` and `/metrics`. See [AUTHENTICATION.md](AUTHENTICATION.md).
+
+When two-factor authentication is enabled for an account, `POST /auth/login` returns a `twoFactorRequired` challenge instead of tokens; complete it with `POST /auth/2fa/verify`. Enrolment and management use `GET /auth/2fa/status`, `POST /auth/2fa/setup`, `POST /auth/2fa/enable` (confirm a TOTP code) and `POST /auth/2fa/disable`.
 
 ## Pagination
 
@@ -67,7 +69,7 @@ Module-specific filter DTOs extend this base.
 
 | Prefix | Purpose | Permission |
 |---|---|---|
-| `/auth` | Register, login, refresh, logout, sessions, profile, password reset, email verification | public / authenticated |
+| `/auth` | Register, login, refresh, logout, sessions, profile, password reset, email verification, two-factor authentication | public / authenticated |
 | `/users` | Tenant user administration, self profile (`/users/me`) | `users:*` (self routes are unverified-allowed) |
 | `/roles` | Roles and the permission catalogue (`/roles/permissions`) | `roles:read` / `roles:write` |
 | `/departments` | Department tree management | `departments:*` |
@@ -82,6 +84,16 @@ Module-specific filter DTOs extend this base.
 | `/dashboard` | Operational KPIs, receivables/payables, recent activity | authenticated |
 | `/reports` | Sales, purchases, top products, inventory valuation, low stock, P&L, async export | `reports:read` |
 | `/audit-logs` | Tenant-scoped audit trail | `audit:read` |
+| `/notifications` | In-app notification centre and real-time SSE stream (`/notifications/stream`) | authenticated |
+| `/attachments` | File uploads attached to entities | `attachments:read` / `attachments:write` / `attachments:delete` |
+| `/documents` | Generated PDF documents for sales invoices and purchase orders | `invoices:read` / `purchase-orders:read` |
+| `/search` | Cross-entity global search | authenticated |
+| `/api-keys` | Scoped API keys for machine clients | `api-keys:*` |
+| `/webhooks` | Webhook endpoints, event catalogue and delivery log | `webhooks:*` |
+| `/import-export` | CSV templates, export and import | entity `:read` / `:write` |
+| `/companies` | Multi-entity company records | `companies:*` |
+| `/currencies` | Currencies, exchange rates and conversion | `currencies:*` |
+| `/ai` | AI copilot chat/insights and demand/inventory forecasting | `ai:read` / `ai:write` |
 | `/health` | Liveness and readiness probes | public |
 | `/metrics` | Prometheus scrape endpoint | public (restrict at the network layer) |
 
@@ -96,10 +108,37 @@ Lifecycle transitions are explicit `POST` actions rather than free-form `PATCH`e
 - Finance: `POST /journals/:id/post`, `POST /journals/:id/void`; expenses `submit`/`approve`/`reject`/`pay`.
 - Manufacturing: work orders `release`/`start`/`complete`/`cancel`.
 - HR: leave `approve`/`reject`; payroll runs `generate`/`approve`/`pay`.
+- Two-factor: `POST /auth/2fa/setup`, `POST /auth/2fa/enable`, `POST /auth/2fa/disable`, `POST /auth/2fa/verify`.
+- Notifications: `POST /notifications/:id/read`, `POST /notifications/read-all`.
+- Developer platform: `POST /api-keys/:id/revoke`, `POST /webhooks/:id/rotate`, `POST /webhooks/:id/test`.
+- Administration: `POST /companies/:id/default` (promote the tenant default company).
 
 ## Reports and async export
 
 `GET /reports/{sales,purchases,top-products,inventory-valuation,low-stock,profit-and-loss}` return computed aggregates. `POST /reports/:report/export` (where `:report` is one of the report types) enqueues a `generate-report` job; the worker generates the report and delivers it as an email message.
+
+## Files, documents and search
+
+- `POST /attachments` (multipart `file` plus `entityType` and `entityId`) stores a file; `GET /attachments?entityType=&entityId=` lists, `GET /attachments/:id/download` streams and `DELETE /attachments/:id` removes it. Files are written to the local storage root (`STORAGE_LOCAL_PATH`).
+- `GET /documents/sales-invoices/:id/pdf` and `GET /documents/purchase-orders/:id/pdf` return generated PDFs. Binary and file responses (downloads, PDFs, CSV exports) bypass the JSON envelope.
+- `GET /search?q=` performs a cross-entity search, scoped to the caller's permissions.
+
+## Developer platform
+
+- **API keys:** `POST /api-keys` returns the secret once; `GET /api-keys` lists keys and `POST /api-keys/:id/revoke` / `DELETE /api-keys/:id` revoke or delete them. Machine clients authenticate with the `x-api-key` header.
+- **Webhooks:** `GET /webhooks/events` lists the event catalogue; endpoints are managed with `POST`, `PATCH` and `DELETE /webhooks` and `POST /webhooks/:id/rotate`; `POST /webhooks/:id/test` sends a test delivery and `GET /webhooks/deliveries` lists recent deliveries. Payloads are HMAC-SHA256 signed.
+- **Import/export:** `GET /import-export/entities`, `GET /import-export/:entity/template`, `GET /import-export/:entity/export` (CSV download) and `POST /import-export/:entity/import` (CSV upload).
+
+## Enterprise administration
+
+- **Multi-company (multi-entity):** `/companies` CRUD, with `POST /companies/:id/default` to promote the tenant default company.
+- **Multi-currency:** `/currencies` and `/currencies/exchange-rates` CRUD, plus `GET /currencies/convert` for conversion at the latest rate.
+
+## AI copilot and forecasting
+
+- `POST /ai/chat` answers natural-language questions grounded in live tenant metrics; conversations are listed and fetched via `GET /ai/conversations` and `GET /ai/conversations/:id`, and removed with `DELETE /ai/conversations/:id`.
+- `GET /ai/insights` returns the business snapshot and auto-generated insights.
+- `GET /ai/forecast/demand` and `GET /ai/forecast/inventory` return demand forecasts (trend and seasonality) and reorder recommendations.
 
 ## Rate limiting
 

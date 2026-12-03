@@ -22,7 +22,14 @@ This repository holds the backend. The frontend lives in a sibling repository (`
 - Manufacturing: bills of materials and work orders.
 - HR: employees, attendance, leave requests, payroll runs and payslips.
 - Reports (sales, purchases, top products, inventory valuation, low stock, profit and loss) with asynchronous export through the job queue.
-- A background job worker, Redis cache and BullMQ queues, and PostgreSQL persistence.
+- AI copilot (grounded natural-language Q&A over live metrics; offline heuristic engine by default, optional OpenAI-compatible provider) and demand/inventory forecasting (trend + seasonality, reorder recommendations).
+- Real-time in-app notifications over Server-Sent Events, and transactional email through SMTP (with a persisted, logged fallback when SMTP is disabled).
+- Attachments and document management: local-disk uploads with generated PDF documents.
+- Global search across partners, catalog, orders and people, plus a command palette in the web UI.
+- Developer platform: scoped API keys, HMAC-signed webhooks with delivery logs, and CSV import/export.
+- Enterprise administration: multi-company (multi-entity) records, multi-currency with exchange rates and conversion, and two-factor authentication (TOTP).
+- Internationalisation (English and Spanish) in the web UI.
+- A background job worker, Redis read-caching and BullMQ queues, and PostgreSQL persistence.
 - Liveness and readiness health probes, Prometheus metrics and per-request correlation ids.
 
 ## Screenshots
@@ -144,8 +151,9 @@ Swagger UI at `/api/docs` is enabled in development and disabled in production u
 
 ## Known limitations
 
-- Email is persisted to the database and delivered through the job queue; no external SMTP provider is configured.
-- TOTP 2FA is reserved in the schema but has no enrolment or challenge endpoints yet.
+- Email delivery needs a reachable SMTP server; when `SMTP_ENABLED=false` (the local and CI default) messages are persisted to `EmailMessage` and logged instead of sent.
+- File storage uses the local filesystem driver; the S3-compatible driver (`STORAGE_DRIVER=s3`) is a validated but unimplemented extension point.
+- The AI copilot defaults to a dependency-free heuristic engine; the OpenAI-compatible provider requires `AI_API_KEY` and is not exercised in CI.
 - Redis 6.2+ compatibility is exercised in CI against `redis:7`; verify against your own Redis deployment.
 - Background queue workers act as tenant-wide system actors when processing jobs.
 

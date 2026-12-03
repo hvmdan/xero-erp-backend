@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { DocumentStatus, InvoiceStatus, OrderStatus, PaymentMethod, Prisma, StockMovementType } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditService } from '@/audit-logs/audit.service';
+import { EventBusService } from '@/common/events/event-bus.service';
 import { buildPaginatedResult } from '@/common/dto/pagination.dto';
 import { nextDocumentNumber } from '@/common/utils/sequence.util';
 import { applyStockMovement } from '@/inventory/stock.util';
@@ -48,6 +49,7 @@ export class PurchasingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly events: EventBusService,
   ) {}
 
   // ---------------------------------------------------------------- helpers
@@ -199,6 +201,14 @@ export class PurchasingService {
       action: 'CREATE',
       entityType: 'PurchaseOrder',
       entityId: order.id,
+    });
+    this.events.emit({
+      type: 'purchase-order.created',
+      tenantId,
+      entityType: 'PurchaseOrder',
+      entityId: order.id,
+      actorId,
+      payload: { number: order.number, total: Number(order.total) },
     });
     return order;
   }
@@ -485,6 +495,14 @@ export class PurchasingService {
       action: 'POST',
       entityType: 'GoodsReceipt',
       entityId: id,
+    });
+    this.events.emit({
+      type: 'purchase-order.received',
+      tenantId,
+      entityType: 'GoodsReceipt',
+      entityId: id,
+      actorId,
+      payload: { number: receipt.number, lines: receipt.lines.length },
     });
     return this.findOneGoodsReceipt(tenantId, id);
   }

@@ -9,6 +9,8 @@ import { PaginationQueryDto } from '@/common/dto/pagination.dto';
 import { AuthService } from './auth.service';
 import {
   ChangePasswordDto,
+  DisableTwoFactorDto,
+  EnableTwoFactorDto,
   ForgotPasswordDto,
   LoginDto,
   LogoutDto,
@@ -16,6 +18,7 @@ import {
   RegisterDto,
   ResetPasswordDto,
   VerifyEmailDto,
+  VerifyTwoFactorDto,
 } from './dto/auth.dto';
 
 @ApiTags('Authentication')
@@ -130,5 +133,51 @@ export class AuthController {
   @ApiOperation({ summary: 'Resend the verification email' })
   resendVerification(@TenantId() tenantId: string, @CurrentUser('id') userId: string) {
     return this.authService.resendVerification(tenantId, userId);
+  }
+
+  @Get('2fa/status')
+  @AllowUnverified()
+  @ApiOperation({ summary: 'Get two-factor authentication status for the current user' })
+  twoFactorStatus(@TenantId() tenantId: string, @CurrentUser('id') userId: string) {
+    return this.authService.twoFactorStatus(tenantId, userId);
+  }
+
+  @Post('2fa/setup')
+  @AllowUnverified()
+  @ApiOperation({ summary: 'Begin two-factor setup; returns the secret and QR code' })
+  setupTwoFactor(@TenantId() tenantId: string, @CurrentUser('id') userId: string) {
+    return this.authService.setupTwoFactor(tenantId, userId);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Post('2fa/enable')
+  @AllowUnverified()
+  @ApiOperation({ summary: 'Enable two-factor authentication after confirming a TOTP code' })
+  enableTwoFactor(
+    @TenantId() tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: EnableTwoFactorDto,
+  ) {
+    return this.authService.enableTwoFactor(tenantId, userId, dto);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Post('2fa/disable')
+  @AllowUnverified()
+  @ApiOperation({ summary: 'Disable two-factor authentication with a valid code' })
+  disableTwoFactor(
+    @TenantId() tenantId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: DisableTwoFactorDto,
+  ) {
+    return this.authService.disableTwoFactor(tenantId, userId, dto);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Public()
+  @Post('2fa/verify')
+  @ApiOperation({ summary: 'Complete a login that requires two-factor authentication' })
+  verifyTwoFactor(@Body() dto: VerifyTwoFactorDto, @Req() request: Request) {
+    return this.authService.verifyTwoFactor(dto, this.context(request).ip, this.context(request).userAgent);
   }
 }

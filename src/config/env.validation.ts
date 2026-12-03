@@ -31,6 +31,9 @@ function validateNumericSettings(): void {
   assertInteger('THROTTLE_TTL', 1);
   assertInteger('THROTTLE_LIMIT', 1);
   assertInteger('WORKER_CONCURRENCY', 1);
+  assertInteger('SMTP_PORT', 1, 65535);
+  assertInteger('STORAGE_MAX_UPLOAD_MB', 1, 1024);
+  assertInteger('AI_MAX_TOKENS', 1);
 }
 
 function validateProviderSelection(): void {
@@ -41,6 +44,25 @@ function validateProviderSelection(): void {
   const trustProxy = (process.env.TRUST_PROXY ?? 'false').trim();
   if (!/^(false|true|\d+|[0-9a-fA-F.:,/]+)$/.test(trustProxy)) {
     throw new Error('TRUST_PROXY must be false, true, a hop count or a comma-separated proxy list.');
+  }
+}
+
+function validateBackendFlags(): void {
+  if ((process.env.SMTP_ENABLED ?? 'false').trim().toLowerCase() === 'true') {
+    if (!process.env.SMTP_HOST) {
+      throw new Error('SMTP_HOST is required when SMTP_ENABLED=true.');
+    }
+  }
+  const storageDriver = (process.env.STORAGE_DRIVER ?? 'local').trim().toLowerCase();
+  if (!['local', 's3'].includes(storageDriver)) {
+    throw new Error(`STORAGE_DRIVER "${storageDriver}" must be "local" or "s3".`);
+  }
+  const aiProvider = (process.env.AI_PROVIDER ?? 'heuristic').trim().toLowerCase();
+  if (!['heuristic', 'openai'].includes(aiProvider)) {
+    throw new Error(`AI_PROVIDER "${aiProvider}" must be "heuristic" or "openai".`);
+  }
+  if (aiProvider === 'openai' && !process.env.AI_API_KEY) {
+    throw new Error('AI_API_KEY is required when AI_PROVIDER=openai.');
   }
 }
 
@@ -59,6 +81,7 @@ export function validateEnvironment(): void {
 
   validateNumericSettings();
   validateProviderSelection();
+  validateBackendFlags();
 
   if (!isProd) return;
 

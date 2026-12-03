@@ -12,6 +12,7 @@ import { QueueService } from './queue/queue.service';
 import { QUEUES } from './queue/queue.constants';
 import { EmailService } from './email/email.service';
 import { ReportsService } from './reports/reports.service';
+import { WebhooksService } from './webhooks/webhooks.service';
 
 async function bootstrapWorker(): Promise<void> {
   validateEnvironment();
@@ -31,10 +32,12 @@ async function bootstrapWorker(): Promise<void> {
 
   const email = app.get(EmailService);
   const reports = app.get(ReportsService);
+  const webhooks = app.get(WebhooksService);
 
   const processors = {
     [QUEUES.EMAIL]: (job: Job) => email.processSendEmail(job as never),
     [QUEUES.REPORTS]: (job: Job) => reports.processReport(job as never),
+    [QUEUES.WEBHOOKS]: (job: Job) => webhooks.processDelivery(job as never),
   };
 
   const workers = Object.entries(processors).map(

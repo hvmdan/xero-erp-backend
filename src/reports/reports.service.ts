@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { AccountType, InvoiceStatus, JournalStatus } from '@prisma/client';
 import { Job } from 'bullmq';
 import { PrismaService } from '@/prisma/prisma.service';
 import { EmailService } from '@/email/email.service';
+import { EventBusService } from '@/common/events/event-bus.service';
 import { QueueService } from '@/queue/queue.service';
 import { JOBS, QUEUES } from '@/queue/queue.constants';
+import { CACHE_KEYS, CacheService } from '@/redis/cache.service';
 import { ReportExportDto, ReportRangeQueryDto, ReportType } from './dto/reports.dto';
 
 export interface GenerateReportJobData {
@@ -17,14 +19,39 @@ export interface GenerateReportJobData {
 }
 
 @Injectable()
-export class ReportsService {
+export class ReportsService implements OnModuleInit, OnModuleDestroy {
+  private readonly disposers: (() => void)[] = [];
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly email: EmailService,
     private readonly queue: QueueService,
+    private readonly cache: CacheService,
+    private readonly events: EventBusService,
   ) {}
 
+  onModuleInit(): void {
+    // Report aggregates are read-heavy; purge a tenant's cached reports whenever
+    // it records a mutation so the next read reflects the change.
+    this.disposers.push(
+      this.events.onAny((event) => {
+        void this.cache.invalidatePattern(CACHE_KEYS.reportPattern(event.tenantId));
+      }),
+    );
+  }
+
+  onModuleDestroy(): void {
+    for (const dispose of this.disposers) dispose();
+    this.disposers.length = 0;
+  }
+
   async sales(tenantId: string, query: ReportRangeQueryDto) {
+    return this.cache.remember(CACHE_KEYS.report(tenantId, 'sales', rangeVariant(query)), () =>
+      this.computeSales(tenantId, query),
+    );
+  }
+
+  private async computeSales(tenantId: string, query: ReportRangeQueryDto) {
     const where = {
       tenantId,
       status: { not: InvoiceStatus.VOID },
@@ -47,6 +74,12 @@ export class ReportsService {
   }
 
   async purchases(tenantId: string, query: ReportRangeQueryDto) {
+    return this.cache.remember(CACHE_KEYS.report(tenantId, 'purchases', rangeVariant(query)), () =>
+      this.computePurchases(tenantId, query),
+    );
+  }
+
+  private async computePurchases(tenantId: string, query: ReportRangeQueryDto) {
     const where = {
       tenantId,
       status: { not: InvoiceStatus.VOID },
@@ -67,6 +100,12 @@ export class ReportsService {
   }
 
   async topProducts(tenantId: string, query: ReportRangeQueryDto) {
+    return this.cache.remember(CACHE_KEYS.report(tenantId, 'top-products', rangeVariant(query)), () =>
+      this.computeTopProducts(tenantId, query),
+    );
+  }
+
+  private async computeTopProducts(tenantId: string, query: ReportRangeQueryDto) {
     const where = {
       tenantId,
       productId: { not: null },
@@ -96,6 +135,12 @@ export class ReportsService {
   }
 
   async inventoryValuation(tenantId: string) {
+    return this.cache.remember(CACHE_KEYS.report(tenantId, 'inventory-valuation', 'all'), () =>
+      this.computeInventoryValuation(tenantId),
+    );
+  }
+
+  private async computeInventoryValuation(tenantId: string) {
     const stockItems = await this.prisma.stockItem.findMany({
       where: { tenantId },
       include: {
@@ -118,6 +163,12 @@ export class ReportsService {
   }
 
   async lowStock(tenantId: string) {
+    return this.cache.remember(CACHE_KEYS.report(tenantId, 'low-stock', 'all'), () =>
+      this.computeLowStock(tenantId),
+    );
+  }
+
+  private async computeLowStock(tenantId: string) {
     const grouped = await this.prisma.stockItem.groupBy({
       by: ['productId'],
       where: { tenantId },
@@ -139,6 +190,13 @@ export class ReportsService {
   }
 
   async profitAndLoss(tenantId: string, query: ReportRangeQueryDto) {
+    return this.cache.remember(
+      CACHE_KEYS.report(tenantId, 'profit-and-loss', rangeVariant(query)),
+      () => this.computeProfitAndLoss(tenantId, query),
+    );
+  }
+
+  private async computeProfitAndLoss(tenantId: string, query: ReportRangeQueryDto) {
     const lines = await this.prisma.journalLine.findMany({
       where: {
         tenantId,
@@ -230,6 +288,13 @@ function escapeHtml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/** Stable cache-key fragment describing the report's date range and limit. */
+function rangeVariant(query: ReportRangeQueryDto): string {
+  const from = query.from ? new Date(query.from).toISOString() : 'open';
+  const to = query.to ? new Date(query.to).toISOString() : 'open';
+  return `${from}_${to}_${query.limit ?? 'default'}`;
 }
 
 function range(query: ReportRangeQueryDto): { gte?: Date; lte?: Date } | undefined {

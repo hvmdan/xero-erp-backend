@@ -10,6 +10,17 @@ import { CommonModule } from './common/common.module';
 import { ObservabilityModule } from './common/observability/observability.module';
 import { AuditLogsModule } from './audit-logs/audit-logs.module';
 import { EmailModule } from './email/email.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { StorageModule } from './storage/storage.module';
+import { AttachmentsModule } from './attachments/attachments.module';
+import { DocumentsModule } from './documents/documents.module';
+import { SearchModule } from './search/search.module';
+import { ApiKeysModule } from './api-keys/api-keys.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
+import { ImportExportModule } from './import-export/import-export.module';
+import { CompaniesModule } from './companies/companies.module';
+import { CurrenciesModule } from './currencies/currencies.module';
+import { AiModule } from './ai/ai.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
@@ -57,6 +68,17 @@ import { RedisThrottlerStorage } from './common/throttler/redis-throttler.storag
     ObservabilityModule,
     AuditLogsModule,
     EmailModule,
+    NotificationsModule,
+    StorageModule,
+    AttachmentsModule,
+    DocumentsModule,
+    SearchModule,
+    ApiKeysModule,
+    WebhooksModule,
+    ImportExportModule,
+    CompaniesModule,
+    CurrenciesModule,
+    AiModule,
     HealthModule,
     AuthModule,
     UsersModule,

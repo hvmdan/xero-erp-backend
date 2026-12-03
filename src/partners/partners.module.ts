@@ -5,5 +5,6 @@ import { PartnersService } from './partners.service';
 @Module({
   controllers: [CustomersController, SuppliersController],
   providers: [PartnersService],
+  exports: [PartnersService],
 })
 export class PartnersModule {}

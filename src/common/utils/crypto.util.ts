@@ -2,6 +2,7 @@ import {
   createCipheriv,
   createDecipheriv,
   createHash,
+  createHmac,
   randomBytes,
   timingSafeEqual,
 } from 'crypto';
@@ -18,6 +19,11 @@ export function randomToken(bytes = 32): string {
 
 export function hashToken(token: string): string {
   return sha256(token);
+}
+
+/** HMAC-SHA256 hex signature used to sign outbound webhook payloads. */
+export function hmacSha256(secret: string, payload: string): string {
+  return createHmac('sha256', secret).update(payload).digest('hex');
 }
 
 export function safeEqual(a: string, b: string): boolean {

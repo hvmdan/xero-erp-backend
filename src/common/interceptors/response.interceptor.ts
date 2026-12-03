@@ -1,4 +1,10 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  Injectable,
+  NestInterceptor,
+  StreamableFile,
+} from '@nestjs/common';
 import { Observable, map } from 'rxjs';
 import { Request } from 'express';
 
@@ -14,8 +20,16 @@ export interface ApiResponse<T> {
 export class ResponseInterceptor<T> implements NestInterceptor<T, ApiResponse<T>> {
   intercept(context: ExecutionContext, next: CallHandler<T>): Observable<ApiResponse<T>> {
     const request = context.switchToHttp().getRequest<Request>();
+    // Server-sent events must stream raw frames, not a wrapped envelope.
+    if ((request?.headers?.accept ?? '').includes('text/event-stream')) {
+      return next.handle() as unknown as Observable<ApiResponse<T>>;
+    }
     return next.handle().pipe(
       map((data) => {
+        // Binary downloads (attachments, PDFs) bypass the JSON envelope.
+        if (data instanceof StreamableFile) {
+          return data as unknown as ApiResponse<T>;
+        }
         if (data && typeof data === 'object' && 'items' in data && 'meta' in data) {
           const result = data as unknown as { items: T; meta: Record<string, unknown> };
           return {

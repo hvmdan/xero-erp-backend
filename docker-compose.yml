@@ -54,6 +54,9 @@ services:
       DATABASE_URL: postgresql://${DB_USER:-erp}:${DB_PASSWORD:-erp_password}@postgres:5432/${DB_NAME:-erp}?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      STORAGE_LOCAL_PATH: /app/storage
+    volumes:
+      - storage:/app/storage
     ports:
       - "${PORT:-3001}:3001"
     depends_on:
@@ -76,6 +79,9 @@ services:
       DATABASE_URL: postgresql://${DB_USER:-erp}:${DB_PASSWORD:-erp_password}@postgres:5432/${DB_NAME:-erp}?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      STORAGE_LOCAL_PATH: /app/storage
+    volumes:
+      - storage:/app/storage
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,3 +110,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  storage:

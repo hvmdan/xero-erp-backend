@@ -76,6 +76,53 @@ Auth endpoints apply stricter per-route limits regardless of `THROTTLE_LIMIT` (s
 |---|---|---|
 | `WORKER_CONCURRENCY` | `10` | BullMQ jobs processed in parallel per worker process (integer ≥1). |
 
+## Email (SMTP)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SMTP_ENABLED` | `false` | When `false`, outbound messages are persisted to the database and logged instead of delivered — ideal for local development and CI. |
+| `SMTP_HOST` | — | SMTP server host. |
+| `SMTP_PORT` | `587` | SMTP port. |
+| `SMTP_SECURE` | `false` | `true` for implicit TLS (port 465); `false` for STARTTLS (port 587). |
+| `SMTP_USER` | (empty) | SMTP username, when the server requires authentication. |
+| `SMTP_PASSWORD` | (empty) | SMTP password. |
+| `SMTP_FROM` | `Xero ERP <no-reply@localhost>` | RFC 5322 `From` header for outbound mail. |
+
+## Two-factor authentication
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TWO_FACTOR_ISSUER` | `Xero ERP` | Issuer label shown in authenticator apps next to the account name. |
+
+## File storage
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `STORAGE_DRIVER` | `local` | Validated values are `local` and `s3`; only the local filesystem driver is implemented in this version, so use `local`. |
+| `STORAGE_LOCAL_PATH` | `./storage` | Directory for uploads when `STORAGE_DRIVER=local`. |
+| `STORAGE_MAX_UPLOAD_MB` | `25` | Maximum attachment size in megabytes. |
+
+## AI copilot
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AI_PROVIDER` | `heuristic` | `heuristic` (offline, dependency-free analytics engine, no key required) or `openai` (any OpenAI-compatible chat-completions endpoint; requires `AI_API_KEY`). |
+| `AI_BASE_URL` | `https://api.openai.com/v1` | Base URL of the OpenAI-compatible API. |
+| `AI_API_KEY` | (empty) | Provider API key. When unset with `AI_PROVIDER=openai`, the copilot falls back to the heuristic engine. |
+| `AI_MODEL` | `gpt-4o-mini` | Chat-completions model name. |
+| `AI_MAX_TOKENS` | `1024` | Maximum tokens in a copilot response. |
+
+The copilot always grounds answers in live, tenant-scoped metrics; the heuristic engine needs no external service, and the provider request degrades gracefully to it on error.
+
+## Read caching
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CACHE_ENABLED` | `true` | Redis-backed caching of expensive aggregates (dashboard summary, report queries). When `false`, every request recomputes from the database. |
+| `CACHE_TTL_SECONDS` | `60` | Cache time-to-live in seconds. |
+
+Caches are invalidated automatically whenever a tenant records a mutation (domain events), and a Redis outage degrades to computing values rather than failing requests.
+
 ## Seed administrator
 
 | Variable | Default | Meaning |

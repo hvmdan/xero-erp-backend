@@ -1,11 +1,13 @@
 export const QUEUES = {
   EMAIL: 'erp-email',
   REPORTS: 'erp-reports',
+  WEBHOOKS: 'erp-webhooks',
 } as const;
 
 export const JOBS = {
   SEND_EMAIL: 'send-email',
   GENERATE_REPORT: 'generate-report',
+  DELIVER_WEBHOOK: 'deliver-webhook',
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

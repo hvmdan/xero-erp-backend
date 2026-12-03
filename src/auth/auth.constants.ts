@@ -30,6 +30,13 @@ export const PERMISSION_CATALOGUE: { resource: string; actions: string[] }[] = [
   { resource: 'reports', actions: ['read'] },
   { resource: 'audit', actions: ['read'] },
   { resource: 'settings', actions: ['read', 'write'] },
+  { resource: 'notifications', actions: ['read', 'write', 'delete'] },
+  { resource: 'attachments', actions: ['read', 'write', 'delete'] },
+  { resource: 'api-keys', actions: ['read', 'write', 'delete'] },
+  { resource: 'webhooks', actions: ['read', 'write', 'delete'] },
+  { resource: 'companies', actions: ['read', 'write', 'delete'] },
+  { resource: 'currencies', actions: ['read', 'write', 'delete'] },
+  { resource: 'ai', actions: ['read', 'write'] },
 ];
 
 export const MAX_LOGIN_ATTEMPTS = 5;

@@ -120,3 +120,31 @@ export class VerifyEmailDto {
   @IsString()
   token: string;
 }
+
+export class EnableTwoFactorDto {
+  @ApiProperty({ description: '6-digit TOTP code from the authenticator app' })
+  @IsString()
+  @MinLength(6)
+  @MaxLength(10)
+  code: string;
+}
+
+export class DisableTwoFactorDto {
+  @ApiProperty({ description: 'A current TOTP code or a recovery code' })
+  @IsString()
+  @MinLength(6)
+  @MaxLength(24)
+  code: string;
+}
+
+export class VerifyTwoFactorDto {
+  @ApiProperty({ description: 'Challenge token returned by a password login when 2FA is required' })
+  @IsString()
+  challengeToken: string;
+
+  @ApiProperty({ description: 'A current TOTP code or a recovery code' })
+  @IsString()
+  @MinLength(6)
+  @MaxLength(24)
+  code: string;
+}

@@ -17,6 +17,7 @@
 | Finance | `Account`, `JournalEntry`, `JournalLine`, `Expense` |
 | Manufacturing | `BillOfMaterial`, `BomComponent`, `WorkOrder` |
 | HR & payroll | `Employee`, `Attendance`, `LeaveRequest`, `PayrollRun`, `Payslip` |
+| Enterprise & platform | `Company`, `Currency`, `ExchangeRate`, `Notification`, `Attachment`, `ApiKey`, `WebhookEndpoint`, `WebhookDelivery`, `AiConversation`, `AiMessage` |
 
 Notes:
 
@@ -29,7 +30,7 @@ Notes:
 
 ### Enums
 
-`TenantStatus`, `UserStatus`, `PartnerStatus`, `PartnerType`, `ProductType`, `ProductStatus`, `StockMovementType`, `OrderStatus`, `DocumentStatus`, `InvoiceStatus`, `PaymentMethod`, `AccountType`, `JournalStatus`, `ExpenseStatus`, `WorkOrderStatus`, `EmploymentType`, `EmployeeStatus`, `AttendanceStatus`, `LeaveType`, `RequestStatus`, `PayrollStatus`, `PayslipStatus`, `AuditAction`.
+`TenantStatus`, `UserStatus`, `PartnerStatus`, `PartnerType`, `ProductType`, `ProductStatus`, `StockMovementType`, `OrderStatus`, `DocumentStatus`, `InvoiceStatus`, `PaymentMethod`, `AccountType`, `JournalStatus`, `ExpenseStatus`, `WorkOrderStatus`, `EmploymentType`, `EmployeeStatus`, `AttendanceStatus`, `LeaveType`, `RequestStatus`, `PayrollStatus`, `PayslipStatus`, `AuditAction`, `NotificationLevel`, `WebhookDeliveryStatus`.
 
 Highlights:
 
@@ -43,11 +44,12 @@ Highlights:
 
 ## Migrations
 
-A single initial migration exists in `prisma/migrations/`:
+Two migrations exist in `prisma/migrations/`:
 
 ```text
-prisma/migrations/20260101000000_init/migration.sql
-prisma/migrations/migration_lock.toml   # provider = "postgresql"
+prisma/migrations/20260101000000_init/migration.sql                 # base ERP schema
+prisma/migrations/20261203002558_enterprise_upgrade/migration.sql   # enterprise & platform tables
+prisma/migrations/migration_lock.toml                               # provider = "postgresql"
 ```
 
 Workflow:

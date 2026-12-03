@@ -36,6 +36,13 @@ Permissions are named `resource:action`, where `action` is one of `read`, `write
 | `reports` | read |
 | `audit` | read |
 | `settings` | read, write |
+| `notifications` | read, write, delete |
+| `attachments` | read, write, delete |
+| `api-keys` | read, write, delete |
+| `webhooks` | read, write, delete |
+| `companies` | read, write, delete |
+| `currencies` | read, write, delete |
+| `ai` | read, write |
 
 The valid name pattern is `^[a-z][a-z0-9-]*:(read|write|delete)$`. Only catalogue entries may be created through the API — wildcards are never allowed.
 
@@ -50,6 +57,10 @@ The valid name pattern is `^[a-z][a-z0-9-]*:(read|write|delete)$`. Only catalogu
 | `VIEWER` | seeded by `register` and `prisma/seed` | Every `*:read` permission. |
 
 Roles are tenant-scoped (`@@unique([tenantId, name])`). Custom roles can be created through `/roles`; they may only grant permissions that exist in the catalogue.
+
+### API-key principals
+
+Machine clients authenticate with the `x-api-key` header instead of a JWT (`JwtAuthGuard` resolves the key before the Bearer token). Each API key carries a set of permission scopes using the same `resource:action` names; an **empty** scope list grants the key full tenant access (`*`). The key's scopes are evaluated by `RbacGuard` exactly like a user's permissions.
 
 ## Enforcement
 

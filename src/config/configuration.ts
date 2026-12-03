@@ -53,5 +53,37 @@ export default () => {
     worker: {
       concurrency: parseInt(process.env.WORKER_CONCURRENCY ?? '10', 10),
     },
+    email: {
+      // When disabled, messages are persisted and logged instead of delivered.
+      enabled: process.env.SMTP_ENABLED === 'true',
+      host: process.env.SMTP_HOST ?? '',
+      port: parseInt(process.env.SMTP_PORT ?? '587', 10),
+      secure: process.env.SMTP_SECURE === 'true',
+      user: process.env.SMTP_USER || undefined,
+      password: process.env.SMTP_PASSWORD || undefined,
+      from: process.env.SMTP_FROM ?? 'Xero ERP <no-reply@localhost>',
+    },
+    ai: {
+      // 'heuristic' runs a dependency-free analytics engine; 'openai' calls an
+      // OpenAI-compatible chat-completions endpoint when AI_API_KEY is set.
+      provider: process.env.AI_PROVIDER ?? 'heuristic',
+      baseUrl: process.env.AI_BASE_URL ?? 'https://api.openai.com/v1',
+      apiKey: process.env.AI_API_KEY || undefined,
+      model: process.env.AI_MODEL ?? 'gpt-4o-mini',
+      maxTokens: parseInt(process.env.AI_MAX_TOKENS ?? '1024', 10),
+    },
+    storage: {
+      driver: process.env.STORAGE_DRIVER ?? 'local',
+      localPath: process.env.STORAGE_LOCAL_PATH ?? './storage',
+      maxUploadMb: parseInt(process.env.STORAGE_MAX_UPLOAD_MB ?? '25', 10),
+    },
+    twoFactor: {
+      issuer: process.env.TWO_FACTOR_ISSUER ?? 'Xero ERP',
+    },
+    cache: {
+      // Redis-backed read caching for expensive aggregates (dashboard, reports).
+      enabled: (process.env.CACHE_ENABLED ?? 'true') === 'true',
+      ttlSeconds: parseInt(process.env.CACHE_TTL_SECONDS ?? '60', 10),
+    },
   };
 };

@@ -9,5 +9,6 @@ import { CatalogService } from './catalog.service';
 @Module({
   controllers: [CategoriesController, UnitsController, ProductsController],
   providers: [CatalogService],
+  exports: [CatalogService],
 })
 export class CatalogModule {}

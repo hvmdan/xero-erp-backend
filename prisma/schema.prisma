@@ -194,6 +194,19 @@ enum AuditAction {
   VOID
 }
 
+enum NotificationLevel {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
 // ---------------------------------------------------------------- Core
 
 model Tenant {
@@ -217,6 +230,15 @@ model Tenant {
   emailVerificationTokens EmailVerificationToken[]
   recoveryCodes           TwoFactorRecoveryCode[]
   emailMessages           EmailMessage[]
+  companies               Company[]
+  currencies              Currency[]
+  exchangeRates           ExchangeRate[]
+  notifications           Notification[]
+  attachments             Attachment[]
+  apiKeys                 ApiKey[]
+  webhookEndpoints        WebhookEndpoint[]
+  webhookDeliveries       WebhookDelivery[]
+  aiConversations         AiConversation[]
 
   @@index([status])
 }
@@ -1188,4 +1210,182 @@ model Payslip {
 
   @@index([tenantId, payrollRunId])
   @@index([tenantId, employeeId])
+}
+
+// ---------------------------------------------------------------- Enterprise: companies, currency
+
+model Company {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name      String
+  legalName String?
+  taxId     String?
+  email     String?
+  phone     String?
+  website   String?
+  currency  String   @default("USD")
+  address   Json?
+  isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId, isActive])
+}
+
+model Currency {
+  id        String   @id @default(uuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  code      String
+  name      String
+  symbol    String?
+  isBase    Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+}
+
+model ExchangeRate {
+  id           String   @id @default(uuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  fromCurrency String
+  toCurrency   String
+  rate         Decimal  @db.Decimal(18, 8)
+  effectiveAt  DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId, fromCurrency, toCurrency, effectiveAt])
+}
+
+// ---------------------------------------------------------------- Enterprise: notifications
+
+model Notification {
+  id         String            @id @default(uuid())
+  tenantId   String
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId     String?
+  level      NotificationLevel @default(INFO)
+  type       String
+  title      String
+  body       String?
+  entityType String?
+  entityId   String?
+  link       String?
+  meta       Json?
+  readAt     DateTime?
+  createdAt  DateTime          @default(now())
+
+  @@index([tenantId, userId, readAt])
+  @@index([tenantId, createdAt])
+}
+
+// ---------------------------------------------------------------- Enterprise: attachments
+
+model Attachment {
+  id           String   @id @default(uuid())
+  tenantId     String
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  entityType   String
+  entityId     String
+  fileName     String
+  mimeType     String
+  size         Int
+  storageKey   String   @unique
+  checksum     String?
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId, entityType, entityId])
+}
+
+// ---------------------------------------------------------------- Enterprise: API keys & webhooks
+
+model ApiKey {
+  id          String    @id @default(uuid())
+  tenantId    String
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  name        String
+  prefix      String    @unique
+  keyHash     String    @unique
+  scopes      Json?
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([tenantId])
+}
+
+model WebhookEndpoint {
+  id          String   @id @default(uuid())
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  url         String
+  description String?
+  secret      String
+  events      String[]
+  isActive    Boolean  @default(true)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  deliveries WebhookDelivery[]
+
+  @@index([tenantId, isActive])
+}
+
+model WebhookDelivery {
+  id           String                @id @default(uuid())
+  tenantId     String
+  tenant       Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  endpointId   String
+  endpoint     WebhookEndpoint       @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  event        String
+  payload      Json
+  status       WebhookDeliveryStatus @default(PENDING)
+  responseCode Int?
+  error        String?
+  attempts     Int                   @default(0)
+  durationMs   Int?
+  deliveredAt  DateTime?
+  createdAt    DateTime              @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([endpointId, status])
+}
+
+// ---------------------------------------------------------------- Enterprise: AI copilot
+
+model AiConversation {
+  id        String      @id @default(uuid())
+  tenantId  String
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  title     String      @default("New conversation")
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  messages AiMessage[]
+
+  @@index([tenantId, userId])
+}
+
+model AiMessage {
+  id             String         @id @default(uuid())
+  tenantId       String
+  conversationId String
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String
+  meta           Json?
+  createdAt      DateTime       @default(now())
+
+  @@index([tenantId, conversationId])
 }

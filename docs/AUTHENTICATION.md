@@ -56,14 +56,21 @@ Failed logins increment `failedLoginAttempts`. After **5** attempts (`MAX_LOGIN_
 
 `POST /auth/login` accepts `email`, `password` and an optional `tenantSlug`. An email may exist in multiple tenants; if so, `tenantSlug` is required and a `400` is returned otherwise. Only tenants in `TRIAL`/`ACTIVE` status may authenticate.
 
-## Two-factor authentication (schema-reserved)
+## Two-factor authentication
 
-The Prisma schema reserves the two-factor data model — `User.twoFactorEnabled`, `User.twoFactorSecret`, the `TwoFactorRecoveryCode` table and the `TWO_FACTOR_ENABLE`/`TWO_FACTOR_DISABLE` audit actions — but **no TOTP/recovery-code enrolment or challenge endpoints are exposed in this version**. TOTP login is not part of the current authentication flow. Treat 2FA as a reserved extension point, not a shipped feature.
+TOTP-based two-factor authentication is supported for password logins.
+
+- `POST /auth/2fa/setup` generates a TOTP secret for the current user and returns the secret, the `otpauth://` provisioning URI and a QR-code data URL. The secret is stored but 2FA stays off until confirmed.
+- `POST /auth/2fa/enable` confirms a code from the authenticator app, sets `twoFactorEnabled` and returns **10** one-time recovery codes (stored hashed; shown once).
+- `POST /auth/2fa/disable` turns 2FA off after verifying a current TOTP **or** an unused recovery code.
+- `GET /auth/2fa/status` reports whether 2FA is enabled and how many recovery codes remain.
+
+When 2FA is enabled, `POST /auth/login` returns `{ twoFactorRequired: true, challengeToken }` instead of a token pair. `POST /auth/2fa/verify` completes the login with the `challengeToken` and a TOTP or recovery code, consuming a recovery code when used. The challenge token is a short-lived JWT with `type: "mfa"`. Enabling or disabling 2FA writes a `TWO_FACTOR_ENABLE` / `TWO_FACTOR_DISABLE` audit entry.
 
 ## Configuration
 
 JWT secrets must be ≥32 characters, distinct from each other, and must not match known development/placeholder values. Production validation rejects weak settings. See [CONFIGURATION.md](CONFIGURATION.md).
 
-## Email delivery note
+## Email delivery
 
-The ERP does not send SMTP mail. Verification and reset messages are persisted to `EmailMessage` and delivered via the `erp-email` queue (with an inline fallback). There is no external mail provider integration in this repository.
+Verification, password-reset and report messages are persisted to `EmailMessage` and delivered through the `erp-email` queue (with an inline fallback when the queue is unavailable). When `SMTP_ENABLED=true` the worker sends them over the configured SMTP server; when it is `false` (the local and CI default) messages are stored and logged without external delivery. See [CONFIGURATION.md](CONFIGURATION.md) for the SMTP variables.

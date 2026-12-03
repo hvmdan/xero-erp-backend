@@ -8,6 +8,8 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { generateSecret, generateURI, verify as verifyTotp } from 'otplib';
+import * as QRCode from 'qrcode';
 import { PrismaService } from '@/prisma/prisma.service';
 import { EmailService } from '@/email/email.service';
 import { AuditService } from '@/audit-logs/audit.service';
@@ -17,12 +19,15 @@ import { buildPaginatedResult, PaginationQueryDto } from '@/common/dto/paginatio
 import { PERMISSION_CATALOGUE, LOCK_DURATION_MINUTES, MAX_LOGIN_ATTEMPTS } from './auth.constants';
 import {
   ChangePasswordDto,
+  DisableTwoFactorDto,
+  EnableTwoFactorDto,
   ForgotPasswordDto,
   LoginDto,
   RefreshDto,
   RegisterDto,
   ResetPasswordDto,
   VerifyEmailDto,
+  VerifyTwoFactorDto,
 } from './dto/auth.dto';
 
 export interface AuthResult {
@@ -34,6 +39,13 @@ export interface AuthResult {
   emailVerified: boolean;
 }
 
+export interface TwoFactorChallenge {
+  twoFactorRequired: true;
+  challengeToken: string;
+}
+
+export type LoginResult = AuthResult | TwoFactorChallenge;
+
 const USER_PUBLIC_SELECT = {
   id: true,
   tenantId: true,
@@ -44,6 +56,7 @@ const USER_PUBLIC_SELECT = {
   avatarUrl: true,
   status: true,
   emailVerifiedAt: true,
+  twoFactorEnabled: true,
   lastLoginAt: true,
   createdAt: true,
 } satisfies Prisma.UserSelect;
@@ -219,7 +232,7 @@ export class AuthService {
     });
   }
 
-  async login(dto: LoginDto, ip?: string, userAgent?: string): Promise<AuthResult> {
+  async login(dto: LoginDto, ip?: string, userAgent?: string): Promise<LoginResult> {
     const email = dto.email.toLowerCase();
     if (!dto.tenantSlug) {
       const matches = await this.prisma.user.count({ where: { email } });
@@ -257,6 +270,14 @@ export class AuthService {
     if (!valid) {
       await this.recordFailedLogin(user, ip, userAgent);
       throw new UnauthorizedException('Invalid email or password.');
+    }
+
+    if (user.twoFactorEnabled) {
+      const challengeToken = this.jwt.sign(
+        { sub: user.id, tid: user.tenantId, type: 'mfa' },
+        { secret: this.config.get<string>('auth.accessSecret'), expiresIn: '5m' },
+      );
+      return { twoFactorRequired: true, challengeToken };
     }
 
     const result = await this.issueTokens(user.id, user.tenantId, ip, userAgent);
@@ -679,5 +700,168 @@ export class AuthService {
       html: `<p>Verify your email: <a href="${this.config.get<string>('app.frontendUrl')}/verify-email?token=${token}">Verify email</a></p>`,
     });
     return { sent: true };
+  }
+
+  // ---------------------------------------------------------------- Two-factor
+
+  async twoFactorStatus(tenantId: string, userId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, tenantId },
+      select: { twoFactorEnabled: true },
+    });
+    if (!user) throw new UnauthorizedException('User not found.');
+    const recoveryCodesRemaining = await this.prisma.twoFactorRecoveryCode.count({
+      where: { tenantId, userId, usedAt: null },
+    });
+    return { enabled: user.twoFactorEnabled, recoveryCodesRemaining };
+  }
+
+  /** Generates a fresh TOTP secret and returns the provisioning URI + QR image. */
+  async setupTwoFactor(tenantId: string, userId: string) {
+    const user = await this.prisma.user.findFirst({ where: { id: userId, tenantId } });
+    if (!user) throw new UnauthorizedException('User not found.');
+    if (user.twoFactorEnabled) {
+      throw new BadRequestException('Two-factor authentication is already enabled.');
+    }
+    const secret = generateSecret();
+    await this.prisma.user.update({ where: { id: userId }, data: { twoFactorSecret: secret } });
+    const issuer = this.config.get<string>('twoFactor.issuer') ?? 'Xero ERP';
+    const otpauthUrl = generateURI({ issuer, label: user.email, secret });
+    const qrDataUrl = await QRCode.toDataURL(otpauthUrl);
+    return { secret, otpauthUrl, qrDataUrl };
+  }
+
+  private async verifyRecoveryCode(
+    tenantId: string,
+    userId: string,
+    code: string,
+  ): Promise<boolean> {
+    const record = await this.prisma.twoFactorRecoveryCode.findFirst({
+      where: { tenantId, userId, codeHash: hashToken(code), usedAt: null },
+    });
+    if (!record) return false;
+    await this.prisma.twoFactorRecoveryCode.update({
+      where: { id: record.id },
+      data: { usedAt: new Date() },
+    });
+    return true;
+  }
+
+  private async checkSecondFactor(
+    user: { id: string; tenantId: string; twoFactorSecret: string | null },
+    code: string,
+  ): Promise<boolean> {
+    if (user.twoFactorSecret) {
+      const result = await verifyTotp({ token: code, secret: user.twoFactorSecret });
+      if (result.valid) return true;
+    }
+    return this.verifyRecoveryCode(user.tenantId, user.id, code);
+  }
+
+  async enableTwoFactor(tenantId: string, userId: string, dto: EnableTwoFactorDto) {
+    const user = await this.prisma.user.findFirst({ where: { id: userId, tenantId } });
+    if (!user) throw new UnauthorizedException('User not found.');
+    if (user.twoFactorEnabled) {
+      throw new BadRequestException('Two-factor authentication is already enabled.');
+    }
+    if (!user.twoFactorSecret) throw new BadRequestException('Start two-factor setup first.');
+    const verification = await verifyTotp({ token: dto.code, secret: user.twoFactorSecret });
+    if (!verification.valid) {
+      throw new BadRequestException('The verification code is invalid.');
+    }
+    const codes = Array.from({ length: 10 }, () => randomToken(5));
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } }),
+      this.prisma.twoFactorRecoveryCode.deleteMany({ where: { tenantId, userId } }),
+      ...codes.map((code) =>
+        this.prisma.twoFactorRecoveryCode.create({
+          data: { tenantId, userId, codeHash: hashToken(code) },
+        }),
+      ),
+    ]);
+    await this.audit.record({
+      tenantId,
+      actorId: userId,
+      action: 'TWO_FACTOR_ENABLE',
+      entityType: 'User',
+      entityId: userId,
+    });
+    return { enabled: true, recoveryCodes: codes };
+  }
+
+  async disableTwoFactor(tenantId: string, userId: string, dto: DisableTwoFactorDto) {
+    const user = await this.prisma.user.findFirst({ where: { id: userId, tenantId } });
+    if (!user) throw new UnauthorizedException('User not found.');
+    if (!user.twoFactorEnabled) {
+      throw new BadRequestException('Two-factor authentication is not enabled.');
+    }
+    if (!(await this.checkSecondFactor(user, dto.code))) {
+      throw new BadRequestException('The verification code is invalid.');
+    }
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { twoFactorEnabled: false, twoFactorSecret: null },
+      }),
+      this.prisma.twoFactorRecoveryCode.deleteMany({ where: { tenantId, userId } }),
+    ]);
+    await this.audit.record({
+      tenantId,
+      actorId: userId,
+      action: 'TWO_FACTOR_DISABLE',
+      entityType: 'User',
+      entityId: userId,
+    });
+    return { enabled: false };
+  }
+
+  /** Completes a password login that was gated behind a 2FA challenge. */
+  async verifyTwoFactor(
+    dto: VerifyTwoFactorDto,
+    ip?: string,
+    userAgent?: string,
+  ): Promise<AuthResult> {
+    let payload: { sub: string; tid: string; type: string };
+    try {
+      payload = this.jwt.verify(dto.challengeToken, {
+        secret: this.config.get<string>('auth.accessSecret'),
+      }) as typeof payload;
+    } catch {
+      throw new UnauthorizedException('The two-factor challenge is invalid or has expired.');
+    }
+    if (payload.type !== 'mfa') throw new UnauthorizedException('Invalid challenge token.');
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        id: payload.sub,
+        tenantId: payload.tid,
+        tenant: { status: { in: ['TRIAL', 'ACTIVE'] } },
+      },
+    });
+    if (!user || !user.twoFactorEnabled) {
+      throw new UnauthorizedException('Two-factor authentication is not active.');
+    }
+    if (user.status !== 'ACTIVE') throw new UnauthorizedException('Account is not active.');
+
+    if (!(await this.checkSecondFactor(user, dto.code))) {
+      await this.recordFailedLogin(user, ip, userAgent);
+      throw new UnauthorizedException('The verification code is invalid.');
+    }
+
+    const result = await this.issueTokens(user.id, user.tenantId, ip, userAgent);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date(), failedLoginAttempts: 0, lockedUntil: null },
+    });
+    await this.audit.record({
+      tenantId: user.tenantId,
+      actorId: user.id,
+      action: 'LOGIN',
+      entityType: 'User',
+      entityId: user.id,
+      ip,
+      userAgent,
+    });
+    return result;
   }
 }

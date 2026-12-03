@@ -27,6 +27,7 @@ COPY --from=deps /app/node_modules/.prisma ./node_modules/.prisma
 COPY package*.json ./
 COPY prisma ./prisma
 RUN addgroup -S nodejs && adduser -S nodejs -G nodejs
+RUN mkdir -p /app/storage && chown nodejs:nodejs /app/storage
 USER nodejs
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \

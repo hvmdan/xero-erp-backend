@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { DocumentStatus, InvoiceStatus, OrderStatus, PaymentMethod, Prisma, StockMovementType } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditService } from '@/audit-logs/audit.service';
+import { EventBusService } from '@/common/events/event-bus.service';
 import { buildPaginatedResult } from '@/common/dto/pagination.dto';
 import { nextDocumentNumber } from '@/common/utils/sequence.util';
 import { applyStockMovement } from '@/inventory/stock.util';
@@ -51,6 +52,7 @@ export class SalesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly events: EventBusService,
   ) {}
 
   // ---------------------------------------------------------------- helpers
@@ -678,6 +680,14 @@ export class SalesService {
       action: 'CREATE',
       entityType: 'CustomerPayment',
       entityId: payment.id,
+    });
+    this.events.emit({
+      type: 'invoice.paid',
+      tenantId,
+      entityType: 'CustomerPayment',
+      entityId: payment.id,
+      actorId,
+      payload: { number: payment.number, amount: dto.amount, invoiceId: dto.invoiceId },
     });
     return payment;
   }
