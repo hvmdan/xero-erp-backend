@@ -1,5 +1,5 @@
 # ---------- deps ----------
-FROM node:20-alpine AS deps
+FROM node:25-alpine AS deps
 RUN apk add --no-cache openssl libc6-compat
 # npm 11 is required: the lockfile-backed install fails under npm 10 (EUSAGE / out-of-sync lockfile).
 RUN npm install -g npm@11
@@ -10,14 +10,14 @@ RUN npm ci
 RUN npx prisma generate
 
 # ---------- build ----------
-FROM node:20-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
 # ---------- runner ----------
-FROM node:20-alpine AS runner
+FROM node:25-alpine AS runner
 RUN apk add --no-cache openssl libc6-compat curl
 WORKDIR /app
 ENV NODE_ENV=production
