@@ -119,7 +119,7 @@ Lifecycle transitions are explicit `POST` actions rather than free-form `PATCH`e
 
 ## Files, documents and search
 
-- `POST /attachments` (multipart `file` plus `entityType` and `entityId`) stores a file; `GET /attachments?entityType=&entityId=` lists, `GET /attachments/:id/download` streams and `DELETE /attachments/:id` removes it. Files are written to the local storage root (`STORAGE_LOCAL_PATH`).
+- `POST /attachments` (multipart `file` plus `entityType` and `entityId`) stores a file; `GET /attachments?entityType=&entityId=` lists, `GET /attachments/:id/download` streams and `DELETE /attachments/:id` removes it. Files are written to the configured storage backend — the local root (`STORAGE_LOCAL_PATH`) or the S3 bucket (`STORAGE_DRIVER=s3`).
 - `GET /documents/sales-invoices/:id/pdf` and `GET /documents/purchase-orders/:id/pdf` return generated PDFs. Binary and file responses (downloads, PDFs, CSV exports) bypass the JSON envelope.
 - `GET /search?q=` performs a cross-entity search, scoped to the caller's permissions.
 

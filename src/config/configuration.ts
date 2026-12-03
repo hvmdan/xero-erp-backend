@@ -76,6 +76,16 @@ export default () => {
       driver: process.env.STORAGE_DRIVER ?? 'local',
       localPath: process.env.STORAGE_LOCAL_PATH ?? './storage',
       maxUploadMb: parseInt(process.env.STORAGE_MAX_UPLOAD_MB ?? '25', 10),
+      s3: {
+        // Works with AWS S3 and S3-compatible services (MinIO, R2, …) via endpoint.
+        bucket: process.env.STORAGE_S3_BUCKET ?? '',
+        region: process.env.STORAGE_S3_REGION ?? 'us-east-1',
+        endpoint: process.env.STORAGE_S3_ENDPOINT || undefined,
+        accessKeyId: process.env.STORAGE_S3_ACCESS_KEY_ID || undefined,
+        secretAccessKey: process.env.STORAGE_S3_SECRET_ACCESS_KEY || undefined,
+        // Required by MinIO and most non-AWS providers.
+        forcePathStyle: process.env.STORAGE_S3_FORCE_PATH_STYLE === 'true',
+      },
     },
     twoFactor: {
       issuer: process.env.TWO_FACTOR_ISSUER ?? 'Xero ERP',

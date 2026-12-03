@@ -4,6 +4,10 @@
   "testEnvironment": "node",
   "testRegex": "test/.*\\.e2e-spec\\.ts$",
   "transform": { "^.+\\.ts$": "ts-jest" },
-  "moduleNameMapper": { "^@/(.*)$": "<rootDir>/src/$1" },
+  "moduleNameMapper": {
+    "^@/(.*)$": "<rootDir>/src/$1",
+    "^pdfkit$": "<rootDir>/test/stubs/pdfkit.ts",
+    "^otplib$": "<rootDir>/test/stubs/otplib.ts"
+  },
   "setupFiles": ["<rootDir>/test/setup-env.ts"]
 }

@@ -152,8 +152,8 @@ Swagger UI at `/api/docs` is enabled in development and disabled in production u
 ## Known limitations
 
 - Email delivery needs a reachable SMTP server; when `SMTP_ENABLED=false` (the local and CI default) messages are persisted to `EmailMessage` and logged instead of sent.
-- File storage uses the local filesystem driver; the S3-compatible driver (`STORAGE_DRIVER=s3`) is a validated but unimplemented extension point.
-- The AI copilot defaults to a dependency-free heuristic engine; the OpenAI-compatible provider requires `AI_API_KEY` and is not exercised in CI.
+- File storage supports the local filesystem (`STORAGE_DRIVER=local`, default) and S3-compatible object storage (`STORAGE_DRIVER=s3`; AWS S3, MinIO, R2, …). Only the bucket is required for S3; other settings fall back to sane defaults or the AWS credential chain.
+- The AI copilot defaults to a dependency-free heuristic engine; the OpenAI-compatible provider requires `AI_API_KEY` and is not exercised in CI (its request path is unit-tested against a mocked endpoint).
 - Redis 6.2+ compatibility is exercised in CI against `redis:7`; verify against your own Redis deployment.
 - Background queue workers act as tenant-wide system actors when processing jobs.
 

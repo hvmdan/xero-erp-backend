@@ -98,9 +98,17 @@ Auth endpoints apply stricter per-route limits regardless of `THROTTLE_LIMIT` (s
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `STORAGE_DRIVER` | `local` | Validated values are `local` and `s3`; only the local filesystem driver is implemented in this version, so use `local`. |
+| `STORAGE_DRIVER` | `local` | `local` (filesystem) or `s3` (AWS S3 or an S3-compatible service such as MinIO/R2). |
 | `STORAGE_LOCAL_PATH` | `./storage` | Directory for uploads when `STORAGE_DRIVER=local`. |
 | `STORAGE_MAX_UPLOAD_MB` | `25` | Maximum attachment size in megabytes. |
+| `STORAGE_S3_BUCKET` | (empty) | Bucket name. **Required** when `STORAGE_DRIVER=s3` (validation fails fast otherwise). |
+| `STORAGE_S3_REGION` | `us-east-1` | Bucket region. |
+| `STORAGE_S3_ENDPOINT` | (empty) | Custom endpoint for S3-compatible providers; leave empty for AWS S3. |
+| `STORAGE_S3_ACCESS_KEY_ID` | (empty) | Access key. When unset, the AWS default credential chain is used (instance role, env, shared config). |
+| `STORAGE_S3_SECRET_ACCESS_KEY` | (empty) | Secret key. |
+| `STORAGE_S3_FORCE_PATH_STYLE` | `false` | `true` for MinIO and most non-AWS providers (path-style addressing). |
+
+With `STORAGE_DRIVER=s3` the same tenant-namespaced keys used locally become S3 object keys; the bucket must already exist and the credentials must allow `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject`.
 
 ## AI copilot
 
@@ -138,4 +146,4 @@ The SPA reads `VITE_API_BASE_URL` (its own `.env`), the API origin plus `/api/v1
 
 ## Production validation summary
 
-With `NODE_ENV=production`, `validateEnvironment()` requires `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `REDIS_HOST` and `FRONTEND_URL`, and rejects: access/refresh secrets shorter than 32 chars, placeholder or built-in dev secrets, identical access and refresh secrets, a wildcard in `FRONTEND_URL`, the development database password, out-of-range integers (`PORT`, `BCRYPT_ROUNDS`, `REDIS_PORT`, `REDIS_DB`, `THROTTLE_TTL`, `THROTTLE_LIMIT`, `WORKER_CONCURRENCY`) and unsupported `THROTTLE_STORAGE`/`TRUST_PROXY` values.
+With `NODE_ENV=production`, `validateEnvironment()` requires `DATABASE_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `REDIS_HOST` and `FRONTEND_URL`, and rejects: access/refresh secrets shorter than 32 chars, placeholder or built-in dev secrets, identical access and refresh secrets, a wildcard in `FRONTEND_URL`, the development database password, out-of-range integers (`PORT`, `BCRYPT_ROUNDS`, `REDIS_PORT`, `REDIS_DB`, `THROTTLE_TTL`, `THROTTLE_LIMIT`, `WORKER_CONCURRENCY`) and unsupported `THROTTLE_STORAGE`/`TRUST_PROXY` values. It also requires `SMTP_HOST` when `SMTP_ENABLED=true`, `AI_API_KEY` when `AI_PROVIDER=openai`, and `STORAGE_S3_BUCKET` when `STORAGE_DRIVER=s3`.

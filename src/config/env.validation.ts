@@ -57,6 +57,9 @@ function validateBackendFlags(): void {
   if (!['local', 's3'].includes(storageDriver)) {
     throw new Error(`STORAGE_DRIVER "${storageDriver}" must be "local" or "s3".`);
   }
+  if (storageDriver === 's3' && !process.env.STORAGE_S3_BUCKET) {
+    throw new Error('STORAGE_S3_BUCKET is required when STORAGE_DRIVER=s3.');
+  }
   const aiProvider = (process.env.AI_PROVIDER ?? 'heuristic').trim().toLowerCase();
   if (!['heuristic', 'openai'].includes(aiProvider)) {
     throw new Error(`AI_PROVIDER "${aiProvider}" must be "heuristic" or "openai".`);
