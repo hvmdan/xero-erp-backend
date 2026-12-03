@@ -22,6 +22,9 @@ export default () => {
       swaggerEnabled: (process.env.ENABLE_SWAGGER ?? (isProd ? 'false' : 'true')) === 'true',
       // Prometheus scrape endpoint at GET /api/v1/metrics.
       metricsEnabled: (process.env.METRICS_ENABLED ?? 'true') === 'true',
+      // When set, /metrics requires `Authorization: Bearer <token>`. Prefer
+      // network-level restriction, but this defends the endpoint in-app too.
+      metricsAuthToken: process.env.METRICS_AUTH_TOKEN || undefined,
       // Structured logging format: 'json' (production default) or 'text'.
       logFormat: process.env.LOG_FORMAT ?? (isProd ? 'json' : 'text'),
     },

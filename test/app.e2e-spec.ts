@@ -45,7 +45,7 @@ describeE2E('ERP API (e2e)', () => {
         tenantName: 'E2E Manufacturing',
         tenantSlug: slug,
         email,
-        password: 'Str0ngPass!',
+        password: 'Str0ngPass!', // secret-scan:allow static e2e test fixture, not a real credential
         firstName: 'E2E',
         lastName: 'Admin',
       })
@@ -54,7 +54,7 @@ describeE2E('ERP API (e2e)', () => {
 
     const login = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ email, password: 'Str0ngPass!' })
+      .send({ email, password: 'Str0ngPass!' }) // secret-scan:allow static e2e test fixture, not a real credential
       .expect(201);
     const token = login.body.data.accessToken as string;
     expect(token).toBeDefined();

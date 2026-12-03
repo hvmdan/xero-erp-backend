@@ -1,0 +1,79 @@
+# Prometheus alerting rules for the Xero ERP API.
+#
+# Load with a `rule_files:` entry in prometheus.yml (see ./prometheus.yml).
+# Every rule is built on metrics the API already exposes — see docs/OBSERVABILITY.md.
+groups:
+  - name: xero-erp-availability
+    rules:
+      - alert: ErpTargetDown
+        expr: up{job="xero-erp"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Xero ERP API is not scrapeable'
+          description: 'Prometheus has failed to scrape {{ $labels.instance }} for 2 minutes.'
+
+      - alert: ErpHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            /
+          sum(rate(http_requests_total[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Xero ERP is serving more than 5% 5xx responses'
+          description: '{{ $value | humanizePercentage }} of requests over the last 10 minutes returned a 5xx status.'
+
+      - alert: ErpHighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_request_duration_seconds_bucket[5m])) by (le, route)
+          ) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'p95 latency above 1s on {{ $labels.route }}'
+          description: '95th percentile request latency is {{ $value | humanizeDuration }} on route {{ $labels.route }}.'
+
+  - name: xero-erp-queue
+    rules:
+      - alert: ErpQueueBacklog
+        expr: erp_queue_jobs{state="waiting"} > 100
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Queue {{ $labels.queue }} is backing up'
+          description: '{{ $value }} jobs have been waiting in {{ $labels.queue }} for 15 minutes.'
+
+      - alert: ErpQueueFailures
+        expr: erp_queue_jobs{state="failed"} > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Queue {{ $labels.queue }} has failed jobs'
+          description: '{{ $value }} jobs are in the failed state on {{ $labels.queue }}.'
+
+  - name: xero-erp-runtime
+    rules:
+      - alert: ErpMemoryPressure
+        expr: process_resident_memory_bytes > 900 * 1024 * 1024
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Xero ERP resident memory above 900 MiB'
+          description: 'Process resident memory is {{ $value | humanize1024 }}B; raise the container limit or investigate a leak.'
+
+      - alert: ErpRestarted
+        expr: process_uptime_seconds < 300
+        for: 0m
+        labels:
+          severity: info
+        annotations:
+          summary: 'Xero ERP restarted within the last 5 minutes'
+          description: 'Process uptime is {{ $value | humanizeDuration }}; confirm the restart was expected.'

@@ -13,7 +13,7 @@ Both are public and excluded from throttling.
 
 ## Prometheus metrics
 
-Scrape `GET /api/v1/metrics` (public, `text/plain; version=0.0.4`). The endpoint is excluded from Swagger and gated by `METRICS_ENABLED` (returns `404` when disabled). Restrict it at the network/reverse-proxy layer so only your monitoring system can reach it.
+Scrape `GET /api/v1/metrics` (public, `text/plain; version=0.0.4`). The endpoint is excluded from Swagger and gated by `METRICS_ENABLED` (returns `404` when disabled). Restrict it at the network/reverse-proxy layer so only your monitoring system can reach it, and/or set `METRICS_AUTH_TOKEN` so the endpoint also requires `Authorization: Bearer <token>`.
 
 | Metric | Type | Labels | Meaning |
 |---|---|---|---|
@@ -25,12 +25,14 @@ Scrape `GET /api/v1/metrics` (public, `text/plain; version=0.0.4`). The endpoint
 
 `erp_queue_jobs` is collected on scrape from Redis via the `erp-email` and `erp-reports` queues. When Redis is not ready the gauges are simply omitted and the rest of the endpoint still responds. Routes are normalized (UUID/numeric segments become `:id`), so cardinality is bounded.
 
-Example Prometheus scrape config:
+A ready-to-adapt scrape configuration ships in [`deploy/observability/prometheus.yml`](../deploy/observability/prometheus.yml):
 
 ```yaml
 scrape_configs:
   - job_name: xero-erp
     metrics_path: /api/v1/metrics
+    authorization:
+      credentials_file: /etc/prometheus/metrics_token
     static_configs:
       - targets: ['erp-api.internal:3001']
 ```
@@ -52,10 +54,12 @@ Set `LOG_FORMAT=text` for the human-readable Nest format (the development defaul
 
 To add full span tracing, install the OpenTelemetry Node SDK in the API and worker entry points (`src/main.ts`, `src/worker.ts`) and start it before `NestFactory.create`. The existing `traceparent` propagation and request log will correlate with the emitted spans.
 
-## Alerting starting points
+## Alerting and dashboards
 
-- `http_request_duration_seconds` p95 above your latency budget.
-- Any non-`2xx`/`3xx` `http_requests_total` increase for critical routes.
-- `erp_queue_jobs{state="failed"}` rising, or `state="waiting"` growing without draining.
-- Readiness returning `503` for more than a scrape interval.
-- `process_resident_memory_bytes` trending toward the container limit.
+Observability is not complete without something that fires. This repository ships:
+
+- [`deploy/observability/alerts.yml`](../deploy/observability/alerts.yml) — Prometheus alerting rules covering API downtime (`up`), 5xx error rate, p95 latency, queue backlog/failures, memory pressure and unexpected restarts. Load it via `rule_files:`.
+- [`deploy/observability/prometheus.yml`](../deploy/observability/prometheus.yml) — example scrape + rule-file configuration.
+- [`deploy/observability/grafana-dashboard.json`](../deploy/observability/grafana-dashboard.json) — importable Grafana dashboard ("Xero ERP — API overview") with request rate, latency, error-ratio, queue and memory panels.
+
+Point the alerts at your Alertmanager (or Grafana unified alerting) and route `severity: critical` to whoever is on call. The rules assume the metrics above; extend them as you add endpoints.

@@ -1,0 +1,20 @@
+# Example Prometheus configuration for scraping the Xero ERP API.
+#
+# Point this at your running API and adjust `targets` to the address Prometheus
+# can reach. The bearer token file holds the value of METRICS_AUTH_TOKEN; omit
+# the `authorization` block entirely when that variable is left empty.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: xero-erp
+    metrics_path: /api/v1/metrics
+    authorization:
+      credentials_file: /etc/prometheus/metrics_token
+    static_configs:
+      - targets:
+          - erp-api.internal:3001

@@ -1,0 +1,58 @@
+{
+  "_comment": "Golden values for financial domain logic. Reviewed 2026-12-03 (see ERP-Production-Readiness.md item 10). A change to any expected value here is a change to how the ERP reports money and must be reviewed deliberately.",
+  "salesOrder": {
+    "lines": [
+      { "productId": "prod-1", "description": "Widget", "quantity": 3, "unitPrice": 19.99, "taxRate": 20, "discount": 5 },
+      { "productId": "prod-2", "description": "Gadget", "quantity": 2, "unitPrice": 100, "taxRate": 5, "discount": 0 }
+    ],
+    "expected": {
+      "lineTotals": [54.97, 200],
+      "lineTaxes": [10.99, 10],
+      "subtotal": 254.97,
+      "taxTotal": 20.99,
+      "total": 275.96
+    }
+  },
+  "salesInvoice": {
+    "lines": [
+      { "description": "Service A", "quantity": 7, "unitPrice": 12.5, "taxRate": 10 },
+      { "description": "Service B", "quantity": 1, "unitPrice": 0.1, "taxRate": 0 },
+      { "description": "Service C", "quantity": 3, "unitPrice": 33.333, "taxRate": 20 }
+    ],
+    "expected": {
+      "lineTotals": [87.5, 0.1, 100],
+      "lineTaxes": [8.75, 0, 20],
+      "subtotal": 187.6,
+      "taxTotal": 28.75,
+      "total": 216.35
+    }
+  },
+  "journal": {
+    "balanced": {
+      "lines": [
+        { "accountId": "acct-1", "debit": 120.5 },
+        { "accountId": "acct-2", "credit": 120.5 }
+      ],
+      "expectedDebit": 120.5,
+      "expectedCredit": 120.5
+    },
+    "unbalanced": {
+      "lines": [
+        { "accountId": "acct-1", "debit": 100 },
+        { "accountId": "acct-2", "credit": 80 }
+      ]
+    }
+  },
+  "inventoryValuation": {
+    "stock": [
+      { "sku": "SKU-1", "quantity": 10, "avgCost": 12.5, "costPrice": 10 },
+      { "sku": "SKU-2", "quantity": 4, "avgCost": 0, "costPrice": 7.25 },
+      { "sku": "SKU-3", "quantity": 2.5, "avgCost": 3.3, "costPrice": 9 }
+    ],
+    "expected": {
+      "unitCosts": [12.5, 7.25, 3.3],
+      "values": [125, 29, 8.25],
+      "totalValue": 162.25
+    }
+  }
+}

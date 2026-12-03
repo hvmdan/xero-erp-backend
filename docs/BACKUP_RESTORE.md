@@ -1,6 +1,20 @@
 # Backup and restore
 
-This repository ships **no backup or restore scripts** (there is no `scripts/` folder). Use the standard PostgreSQL client tools directly. The commands below target the Docker Compose `postgres` service and the native installation.
+The repository ships backup/restore tooling in [`scripts/db-tools.mjs`](../scripts/db-tools.mjs), which wraps the standard PostgreSQL client tools. The manual commands below remain useful when you prefer to run the client tools directly.
+
+> **Use client tools that match the server major version.** A newer `pg_dump`/`pg_restore` (e.g. v17+) emits statements such as `SET transaction_timeout = 0;` that an older server (v16) rejects. Install the client for the server you are backing up — for the Compose `postgres:16` service, use the PostgreSQL 16 client.
+
+## Scripted backup, restore and drill
+
+Connection details come from `DATABASE_URL`, falling back to the `PG*` / `DB_*` variables. The PostgreSQL client tools must be on `PATH`.
+
+| Command | Purpose |
+|---|---|
+| `npm run db:backup` | Write a compressed custom-format dump to `./backups/<db>_<timestamp>.dump` (override with `-- --out <dir>`). |
+| `npm run db:restore -- ./backups/<file>.dump` | Restore a dump into `<db>_restore` (override with `-- --target <db>`). Refuses to target the source database. |
+| `npm run db:drill` | **Automated restore drill.** Seed a sentinel table, back up, restore into `<db>_restore_drill`, verify the rows round-tripped, then clean up. Exits non-zero on any failure. |
+
+`db:drill` runs in CI on every push so a broken backup path is caught before it matters (see `.github/workflows/ci.yml`, job `restore-drill`). Run it yourself after changing migrations or the database image.
 
 ## Backing up
 

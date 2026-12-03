@@ -118,17 +118,28 @@ RUN_E2E=true npm run test:e2e   # needs live PostgreSQL + Redis
 
 In PowerShell use `$env:RUN_E2E='true'; npm run test:e2e`.
 
-CI (`.github/workflows/ci.yml`) runs on every push and pull request against live `postgres:16` and `redis:7` service containers: build, Prisma validation, unit tests, `prisma migrate deploy` and the E2E suite. That means the schema, migrations and a real Postgres/Redis round-trip are checked on every change.
+CI (`.github/workflows/ci.yml`) runs on every push and pull request against live `postgres:16` and `redis:7` service containers: a committed-secret scan, build, Prisma validation, unit tests, `prisma migrate deploy`, the E2E suite and a database restore drill. That means the schema, migrations and a real Postgres/Redis round-trip are checked on every change. A separate `security.yml` workflow runs CodeQL static analysis and a Trivy container-image scan, and `.github/dependabot.yml` keeps npm, Docker and Actions dependencies current.
+
+## Maintenance scripts
+
+```bash
+npm run secret-scan      # scan git-tracked files for committed secrets
+npm run db:backup        # pg_dump the configured database (custom format)
+npm run db:restore -- <dump-file>  # restore a dump into the configured database
+npm run db:drill         # end-to-end backup + restore into a throwaway database
+```
+
+`secret-scan` fails the build on a suspected credential and supports `// secret-scan:allow` line markers for test fixtures. The `db:*` scripts wrap `pg_dump`/`pg_restore`/`psql` via `DATABASE_URL` and are documented in [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) — the PostgreSQL client must match the server major version.
 
 ## Health, metrics and logging
 
 - `GET /api/v1/health/live`: liveness probe; does not check dependencies.
 - `GET /api/v1/health`: readiness probe; returns `503` when PostgreSQL or Redis is unavailable.
-- `GET /api/v1/metrics`: Prometheus text exposition (request counters and histograms, BullMQ queue depth and failures, process metrics). Excluded from Swagger; expose it only to your monitoring system. Set `METRICS_ENABLED=false` to disable.
+- `GET /api/v1/metrics`: Prometheus text exposition (request counters and histograms, BullMQ queue depth and failures, process metrics). Excluded from Swagger; expose it only to your monitoring system. Set `METRICS_ENABLED=false` to disable, and set `METRICS_AUTH_TOKEN` to require `Authorization: Bearer <token>` on the scrape.
 - Every response carries an `x-request-id` header (an inbound value is honoured). An inbound W3C `traceparent` is honoured and reflected as `x-trace-id`.
 - Structured logging: JSON lines in production (the default), human-readable text in development. Override with `LOG_FORMAT=json|text`.
 
-Swagger UI at `/api/docs` is enabled in development and disabled in production unless `ENABLE_SWAGGER=true`. See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) for scrape configuration and the full metric list.
+Swagger UI at `/api/docs` is enabled in development and disabled in production unless `ENABLE_SWAGGER=true`. See [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) for the full metric list and the shipped alerting/dashboard artefacts under [`deploy/observability/`](deploy/observability/) (`prometheus.yml`, `alerts.yml`, `grafana-dashboard.json`).
 
 ## Documentation
 
@@ -145,17 +156,21 @@ Swagger UI at `/api/docs` is enabled in development and disabled in production u
 - [Release process](docs/RELEASING.md)
 - [Backup and restore](docs/BACKUP_RESTORE.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [Administration guide](docs/ADMINISTRATION.md)
+- [Support](SUPPORT.md)
+- [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md)
 
 ## Known limitations
 
-- Email delivery needs a reachable SMTP server; when `SMTP_ENABLED=false` (the local and CI default) messages are persisted to `EmailMessage` and logged instead of sent.
-- File storage supports the local filesystem (`STORAGE_DRIVER=local`, default) and S3-compatible object storage (`STORAGE_DRIVER=s3`; AWS S3, MinIO, R2, …). Only the bucket is required for S3; other settings fall back to sane defaults or the AWS credential chain.
+- Email delivery needs a reachable SMTP server. When `SMTP_ENABLED=false` (the local and CI default) messages are persisted to `EmailMessage` and logged instead of sent. Transactional email itself (verification, password reset, notifications) is implemented; two-factor authentication (TOTP) is implemented with enrolment and verification endpoints.
 - The AI copilot defaults to a dependency-free heuristic engine; the OpenAI-compatible provider requires `AI_API_KEY` and is not exercised in CI (its request path is unit-tested against a mocked endpoint).
+- File storage supports the local filesystem (`STORAGE_DRIVER=local`, default) and S3-compatible object storage (`STORAGE_DRIVER=s3`; AWS S3, MinIO, R2, …). Local storage is node-local, so use S3 when running more than one API replica.
 - Redis 6.2+ compatibility is exercised in CI against `redis:7`; verify against your own Redis deployment.
 - Background queue workers act as tenant-wide system actors when processing jobs.
+- Section 19 of the production-readiness checklist (expand/contract migrations and a tested rollback plan) and the 🔎 items that need professional review (accounting/tax validation, security review, load testing) are not closed by this repository alone.
 
 ## Security and license
 

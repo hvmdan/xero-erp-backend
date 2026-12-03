@@ -40,6 +40,8 @@ jobs:
           --health-retries 5
     steps:
       - uses: actions/checkout@v5
+      - name: Scan for committed secrets
+        run: node scripts/secret-scan.mjs
       - uses: actions/setup-node@v5
         with:
           node-version: 20
@@ -58,6 +60,40 @@ jobs:
         env:
           RUN_E2E: "true"
         run: npm run test:e2e
-      # Informational: fail only on new high/critical advisories without blocking the build.
+      # Blocking: high/critical advisories must be resolved or explicitly waived.
       - run: npm audit --audit-level=high
-        continue-on-error: true
+
+  restore-drill:
+    name: Backup / restore drill
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://erp:erp_password@localhost:5432/erp?schema=public
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: erp
+          POSTGRES_PASSWORD: erp_password
+          POSTGRES_DB: erp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U erp -d erp"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Install PostgreSQL 16 client tools
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
+      - name: Apply database migrations
+        run: npx prisma migrate deploy
+      - name: Round-trip backup and restore into a scratch database
+        run: npm run db:drill
