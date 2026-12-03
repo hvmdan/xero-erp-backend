@@ -34,16 +34,31 @@ This repository holds the backend. The frontend lives in a sibling repository (`
 
 ## Screenshots
 
-Screenshots are captured from a local run of the app against the seeded demo data and are stored in [`docs/screenshots/`](docs/screenshots/). No real records are shown. Add your own captures using the file names listed in that folder's README; the intended set is:
+Captured from a local run of the app against the seeded demo data; no real records are shown. Sources are stored in [`docs/screenshots/`](docs/screenshots/).
 
-| File | Screen |
-|---|---|
-| `login.jpg` | Sign in |
-| `dashboard.jpg` | Dashboard |
-| `sales-orders.jpg` | Sales orders |
-| `inventory.jpg` | Inventory and stock |
-| `finance.jpg` | Finance / journals |
-| `reports.jpg` | Reports |
+### Sign in
+
+![Sign in screen](docs/screenshots/login.jpg)
+
+### Dashboard
+
+![Dashboard](docs/screenshots/dashboard.jpg)
+
+### Sales orders
+
+![Sales orders](docs/screenshots/sales-orders.jpg)
+
+### Inventory and stock
+
+![Inventory and stock](docs/screenshots/inventory.jpg)
+
+### Finance / journals
+
+![Finance and journals](docs/screenshots/finance.jpg)
+
+### Reports
+
+![Reports](docs/screenshots/reports.jpg)
 
 ## Stack
 

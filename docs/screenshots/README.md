@@ -1,6 +1,6 @@
 # Screenshots
 
-The project README embeds screenshots of the running application. No real records are shown; capture them from a local run against the seeded demo data.
+The project README embeds the screenshots below. They were captured from a local run of the app against the seeded demo data; no real records are shown.
 
 ## How to capture
 
@@ -19,4 +19,4 @@ The project README embeds screenshots of the running application. No real record
 | `finance.jpg` | Finance / journals |
 | `reports.jpg` | Reports |
 
-These files are intentionally not committed with the repository until they have been captured from a real run.
+Re-capture and replace any file when the relevant screen changes so the README stays current.
